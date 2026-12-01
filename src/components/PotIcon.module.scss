@@ -1,0 +1,5 @@
+.lid { transform-origin: 50% 44%; animation: rattle .48s ease-in-out infinite; }
+.steam { animation: steam 1.5s ease-out infinite; }
+@keyframes rattle { 0%,100% { transform: rotate(-3deg) translateY(0); } 50% { transform: rotate(4deg) translateY(-2px); } }
+@keyframes steam { 0% { opacity: 0; transform: translateY(7px); } 35% { opacity: .8; } 100% { opacity: 0; transform: translateY(-12px); } }
+@media (prefers-reduced-motion: reduce) { .lid, .steam { animation: none; } }

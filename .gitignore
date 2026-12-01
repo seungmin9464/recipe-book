@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+dist/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+.DS_Store
+*.log
+worker/.dev.vars
+worker/.dev.vars.*
+serviceAccountKey.json
+*serviceAccount*.json
