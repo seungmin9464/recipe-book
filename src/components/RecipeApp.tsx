@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { FiArrowLeft, FiBookOpen, FiCheck, FiChevronDown, FiClock, FiEdit3, FiHeart, FiLink, FiMoreVertical, FiPlus, FiSearch, FiTrash2, FiX } from "react-icons/fi";
-import { PiCookingPot, PiCookingPotFill } from "react-icons/pi";
+import { PiCookingPot } from "react-icons/pi";
+import { SiKakaotalk } from "react-icons/si";
 import { blankRecipe, loadRecipes, removeRecipe, saveRecipe, type Recipe } from "@/lib/recipes";
 import { getFirebaseAuth } from "@/lib/firebase";
 
@@ -12,7 +13,11 @@ const WORKER = process.env.NEXT_PUBLIC_WORKER_URL || "https://recipe-book-auth.b
 const categories = ["전체", "반찬", "국·찌개", "밥·면", "메인요리", "간식", "기타"];
 const fmt = (value:number) => Number.isInteger(value) ? String(value) : String(Number(value.toFixed(2)));
 function Pot({animate=false,size=24}:{animate?:boolean;size?:number}) {
- return <span className={animate ? "pot-icon animated" : "pot-icon"}><PiCookingPot size={size} aria-hidden="true" /><span className="pot-steam steam-one" /><span className="pot-steam steam-two" /></span>;
+ return <span className={animate?"pot-icon animated":"pot-icon"}><svg width={size} height={size} viewBox="0 0 80 80" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+ <g className="steam-svg" stroke="#999" strokeWidth="1.4"><path d="M33 20 Q25 13 34 7 Q40 3 35 0"/><path d="M47 20 Q39 13 48 7 Q54 3 49 0"/></g>
+ <g className="pot-lid"><path d="M15 35 Q40 22 65 35 M11 37 H69"/><path d="M35 26 V22 H45 V26"/></g>
+ <path d="M16 42 L20 66 Q21 73 29 73 H51 Q59 73 60 66 L64 42 Z M8 44 H16 M64 44 H72"/>
+ </svg></span>;
 }
 export default function RecipeApp() {
  const [ready,setReady]=useState(false);
@@ -61,7 +66,7 @@ export default function RecipeApp() {
   const next=blankRecipe();next.sourceUrl=parsed.toString();next.title=importTitle.trim();setImportOpen(false);setUrl("");setImportTitle("");setDraft(next);setScreen("editor");setError("");
  }
  if(!ready || !authLoaded)return <main className="app-shell splash"><div className="splash-center"><Pot size={62} animate/><strong>레시피북</strong><span>레시피를 불러오는 중</span></div></main>;
- if(!user)return <main className="app-shell login"><div className="login-center"><Pot size={76}/><h1>레시피북</h1><p>좋아하는 요리를 한 곳에.<br/>나만의 레시피를 기록해 보세요.</p></div><div className="login-bottom"><a className="kakao-button" href={WORKER+"/auth/kakao/start"}><span className="kakao-bubble" aria-hidden="true">●</span><span>카카오로 시작하기</span></a><p>나만의 소중한 레시피를 안전하게 보관하세요.</p>{authError&&<p className="error">{authError}</p>}</div></main>;
+ if(!user)return <main className="app-shell login"><div className="login-center"><Pot size={76}/><h1>레시피북</h1><p>좋아하는 요리를 한 곳에.<br/>나만의 레시피를 기록해 보세요.</p></div><div className="login-bottom"><a className="kakao-button" href={WORKER+"/auth/kakao/start"}><SiKakaotalk className="kakao-bubble" size={20} aria-hidden="true"/><span>카카오로 시작하기</span></a><p>나만의 소중한 레시피를 안전하게 보관하세요.</p>{authError&&<p className="error">{authError}</p>}</div></main>;
  return <main className="app-shell app">
   {screen==="home"&&<>
    <header className="home-header"><h1><Pot size={23}/> 레시피북</h1><button className="round-add" aria-label="레시피 등록" onClick={()=>setImportOpen(true)}><FiPlus size={24}/></button></header>
