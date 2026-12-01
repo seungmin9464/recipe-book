@@ -1,3 +1,4 @@
+import { importRecipe } from "./recipe-import";
 /**
  * Recipe Book Kakao OAuth -> Firebase custom-token bridge.
  * Deploy to the existing Cloudflare Worker "recipe-book-auth".
@@ -5,6 +6,7 @@
  * Firebase service-account private key stays in Worker secrets.
  */
 type Env = {
+ AI?: {run(model:string,input:Record<string,unknown>):Promise<unknown>};
  KAKAO_REST_API_KEY: string;
  KAKAO_CLIENT_SECRET: string;
  KAKAO_REDIRECT_URI: string;
@@ -57,6 +59,7 @@ async function mintToken(env:Env,uid:string):Promise<string>{
 export default {
  async fetch(request:Request,env:Env):Promise<Response>{
   const url=new URL(request.url);
+  if(url.pathname==="/api/recipe/import")return importRecipe(request,env);
   if(url.pathname==="/health")return response("ok",200);
   if(url.pathname==="/auth/kakao/start"){
    if(!env.KAKAO_REST_API_KEY||!env.KAKAO_REDIRECT_URI)return response("Worker secrets are not configured",503);

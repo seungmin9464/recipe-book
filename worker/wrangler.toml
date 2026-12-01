@@ -2,3 +2,6 @@ name = "recipe-book-auth"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
 # Existing production worker must have the required secrets set in Cloudflare Dashboard.
+
+[ai]
+binding = "AI"
