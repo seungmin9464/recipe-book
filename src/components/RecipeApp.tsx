@@ -10,7 +10,7 @@ import { getFirebaseAuth } from "@/lib/firebase";
 type Screen = "home" | "detail" | "editor";
 type Tab = "ingredients" | "steps" | "memo";
 const WORKER = process.env.NEXT_PUBLIC_WORKER_URL || "https://recipe-book-auth.backseung5013.workers.dev";
-const categories = ["전체", "반찬", "국·찌개", "밥·면", "메인요리", "간식", "기타"];
+const categories = ["전체", "반찬", "국·찌개", "밥·면", "메인요리", "간식", "베이킹", "기타"];
 const fmt = (value:number) => Number.isInteger(value) ? String(value) : String(Number(value.toFixed(2)));
 const cleanRecipeTitle=(value:string)=>value.replace(/[^가-힣ㄱ-ㅎㅏ-ㅣᄀ-ᇿ ]/g,"");
 const validRecipeTitle=(value:string)=>/^[가-힣 ]+$/.test(value.trim());
