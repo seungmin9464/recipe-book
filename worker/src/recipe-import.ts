@@ -57,15 +57,29 @@ export async function importRecipe(request:Request,env:Env):Promise<Response>{
  if(!res.ok)throw Error("게시글에 접근할 수 없습니다.");
  const images=new Set<string>();const chunks:string[]=[];
  const identities=new Map<string,string>();
- const add=(raw:string|null)=>{if(!raw)return;try{const u=new URL(raw.trim().replace(/&amp;/g,"&"),sourceUrl);if(u.protocol!=="https:"||! /^(?:postfiles|blogfiles|blogthumb)\d*\.pstatic\.net$/.test(u.hostname)||u.username||u.password||u.port)return;
- const id=u.pathname;const prior=identities.get(id);if(prior)return;identities.set(id,u.toString());images.add(u.toString());}catch{}};
- const transformed=new HTMLRewriter().on(".se-main-container, #postViewArea",{text(t){if(chunks.join("").length<50000)chunks.push(t.text);}}).on(".se-main-container img, #postViewArea img",{element(e){for(const attr of ["data-original","data-lazy-src","data-src","data-image-src","src"])add(e.getAttribute(attr));for(const attr of ["srcset","data-srcset"])for(const item of (e.getAttribute(attr)||"").split(","))add(item.trim().split(/\s+/)[0]);}}).on(".se-main-container p, #postViewArea p",{element(e){e.onEndTag(()=>{chunks.push("\n");});}}).transform(res);
+ const add=(raw:string|null)=>{if(!raw)return;try{const u=new URL(raw.trim().replace(/&amp;/g,"&"),sourceUrl);
+ if(u.protocol!=="https:"||! /^(?:postfiles|blogfiles)\d*\.(?:pstatic\.net|naver\.net)$/.test(u.hostname)||u.username||u.password||u.port)return;
+ if(/sticker|emoticon|profile|sprite/i.test(u.pathname))return;
+ const id=u.pathname; if(identities.has(id))return;
+ identities.set(id,u.toString());images.add(u.toString());}catch{}};
+ const collect=(e:{getAttribute(name:string):string|null})=>{
+ for(const attr of ["data-original","data-lazy-src","data-src","data-image-src","src"])add(e.getAttribute(attr));
+ for(const attr of ["srcset","data-srcset"])for(const item of (e.getAttribute(attr)||"").split(","))add(item.trim().split(/\s+/)[0]);
+ };
+ const transformed=new HTMLRewriter().on(".se-main-container, #postViewArea",{text(t){if(chunks.join("").length<50000)chunks.push(t.text);}})
+ .on(".se-main-container .se-image img, .se-main-container img.se-image-resource, #postViewArea img",{element:collect})
+ .on(".se-main-container p, #postViewArea p",{element(e){e.onEndTag(()=>{chunks.push("\n");});}}).transform(res);
  const html=await transformed.text();
+ console.info("recipe-import: editor-image-count",images.size);
+ // Recover embedded image metadata, including escaped URLs used by lazy loading.
+ const normalized=html.replace(/\\u002F/gi,"/").replace(/\\\//g,"/").replace(/\\u0026/gi,"&").replace(/&quot;/g,'"');
+ for(const m of normalized.matchAll(/https:\/\/(?:postfiles|blogfiles)\d*\.(?:pstatic\.net|naver\.net)\/[^\s"'<>\\]+/gi))add(m[0]);
+ console.info("recipe-import: html-image-count",images.size);
  try{
- const reader=await fetch("https://r.jina.ai/"+sourceUrl,{redirect:"error",signal:AbortSignal.timeout(12000),headers:{"Accept":"text/plain","X-Retain-Images":"all"}});
+ const reader=await fetch("https://r.jina.ai/"+sourceUrl,{redirect:"follow",signal:AbortSignal.timeout(10000),headers:{"Accept":"text/plain","X-Retain-Images":"all"}});
+ console.info("recipe-import: reader-status",reader.status);
  if(reader.ok){const markdown=await reader.text();for(const m of markdown.matchAll(/!\[[^\]]*\]\((https:\/\/[^\s)]+)(?:\s+"[^"]*")?\)/g))add(m[1]);}
- }catch{console.warn("recipe-import: reader unavailable");}
- if(!images.size){const normalized=html.replace(/\\u002F/gi,"/").replace(/\\\//g,"/").replace(/&quot;/g,'"');for(const m of normalized.matchAll(/https:\/\/(?:postfiles|blogfiles)\d*\.pstatic\.net\/[^\s"'<>\\]+/gi))add(m[0]);}
+ }catch(e){console.warn("recipe-import: reader unavailable",e instanceof Error?e.name+": "+e.message:"unknown");}
  console.info("recipe-import: image-count",images.size);
  if(body.imagesOnly)return reply({sourceUrl,images:[...images]});
  const article=chunks.join("").trim().slice(0,30000);
