@@ -1,3 +1,8 @@
+// Cloudflare runtime API: narrow declaration for the methods used here.
+declare class HTMLRewriter {
+ on(selector:string,handler:{text?:(chunk:{text:string})=>void;element?:(element:{getAttribute(name:string):string|null;onEndTag(callback:()=>void):void})=>void}):HTMLRewriter;
+ transform(response:Response):Response;
+}
 type AI = {run(model:string,input:Record<string,unknown>):Promise<unknown>};
 type Env={AI?:AI;APP_ORIGIN:string;FIREBASE_PROJECT_ID:string};
 const decode=(s:string)=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(s.length/4)*4,"=")),c=>c.charCodeAt(0));
