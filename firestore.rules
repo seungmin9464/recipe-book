@@ -12,6 +12,7 @@ service cloud.firestore {
      && request.resource.data.name.size() > 0
      && request.resource.data.name.size() <= 30
      && request.resource.data.name == categoryId;
+   allow delete: if request.auth != null && request.auth.uid == userId;
    allow update: if request.auth != null && request.auth.uid == userId
      && request.resource.data == resource.data;
   }
