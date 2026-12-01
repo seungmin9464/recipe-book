@@ -14,7 +14,15 @@ async function authenticated(request:Request,env:Env){
  const head=JSON.parse(new TextDecoder().decode(decode(h)));
  const claims=JSON.parse(new TextDecoder().decode(decode(p)));
  const now=Date.now()/1000;
- if(head.alg!=="RS256"||claims.aud!==env.FIREBASE_PROJECT_ID||claims.iss!=="https://securetoken.google.com/"+env.FIREBASE_PROJECT_ID||!claims.sub||claims.exp<=now||claims.iat>now+30)return fail("claims");
+ const project=env.FIREBASE_PROJECT_ID?.trim();
+ if(!project)return fail("project-not-configured");
+ if(head.alg!=="RS256"||typeof head.kid!=="string"||!head.kid)return fail("algorithm-or-key-id");
+ if(claims.aud!==project)return fail("audience-mismatch");
+ if(claims.iss!=="https://securetoken.google.com/"+project)return fail("issuer-mismatch");
+ if(typeof claims.sub!=="string"||!claims.sub||claims.sub.length>128)return fail("subject-invalid");
+ if(typeof claims.exp!=="number"||claims.exp<=now)return fail("expired");
+ if(typeof claims.iat!=="number"||claims.iat>now+30)return fail("issued-at-invalid");
+ if(typeof claims.auth_time!=="number"||claims.auth_time>now+30)return fail("auth-time-invalid");
  const res=await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
  if(!res.ok)return fail("public-key-http-"+res.status);
  const keys=await res.json() as {keys:(JsonWebKey&{kid:string})[]};
