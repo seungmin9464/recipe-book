@@ -43,6 +43,9 @@ export default function RecipeApp() {
  const [favoritesOnly,setFavoritesOnly]=useState(false);
  const [serving,setServing]=useState(2);
  const [busy,setBusy]=useState(false);
+ const [menuOpen,setMenuOpen]=useState(false);
+ useEffect(()=>{setMenuOpen(false);},[screen,selected]);
+ useEffect(()=>{if(!menuOpen)return;const close=(e:KeyboardEvent)=>{if(e.key==="Escape")setMenuOpen(false);};window.addEventListener("keydown",close);return()=>window.removeEventListener("keydown",close);},[menuOpen]);
  useEffect(()=>{ const t=window.setTimeout(()=>setReady(true),2300);return()=>window.clearTimeout(t);},[]);
  useEffect(()=>{
   try { return onAuthStateChanged(getFirebaseAuth(),u=>{setUser(u);setAuthLoaded(true);},()=>{setAuthError("Firebase 인증 연결에 실패했습니다.");setAuthLoaded(true);});}
@@ -60,7 +63,7 @@ export default function RecipeApp() {
  const visible=useMemo(()=>recipes.filter(r=>(!favoritesOnly||r.favorite)&&(category==="전체"||r.category===category)&&(!search.trim()||[r.title,r.category,...r.ingredients.map(i=>i.name)].join(" ").toLowerCase().includes(search.toLowerCase()))),[recipes,category,search,favoritesOnly]);
  function openDetail(r:Recipe){setSelected(r.id);setServing(r.servings||1);setTab("ingredients");setScreen("detail");}
  function openEditor(r?:Recipe){setDraft(r?structuredClone(r):blankRecipe());setScreen("editor");}
- function back(){setImported(null);setError("");setScreen("home");setDraft(null);}
+ function back(){setMenuOpen(false);setImported(null);setError("");setScreen("home");setDraft(null);}
  async function persist(r:Recipe){
   if(!user)return;setBusy(true);setError("");
   try {const next={...r,updatedAt:Date.now()};await saveRecipe(user.uid,next);setRecipes(prev=>[next,...prev.filter(v=>v.id!==next.id)]);setSelected(next.id);setServing(next.servings);setTab("ingredients");setScreen("detail");setDraft(null);}
@@ -105,9 +108,9 @@ export default function RecipeApp() {
  }
  if(!ready || !authLoaded)return <main className="app-shell splash"><div className="splash-center"><Pot size={62} animate/><strong>레시피북</strong><span>레시피를 불러오는 중</span></div></main>;
  if(!user)return <main className="app-shell login"><div className="login-center"><Pot size={76}/><h1>레시피북</h1><p>좋아하는 요리를 한 곳에.<br/>나만의 레시피를 기록해 보세요.</p></div><div className="login-bottom"><a className="kakao-button" href={WORKER+"/auth/kakao/start"}><SiKakaotalk className="kakao-bubble" size={20} aria-hidden="true"/><span>카카오로 시작하기</span></a><p>나만의 소중한 레시피를 안전하게 보관하세요.</p>{authError&&<p className="error">{authError}</p>}</div></main>;
- return <main className="app-shell app">
+ return <main className={"app-shell app "+(screen==="home"?"app-home":"app-inner")}>
   {screen==="home"&&<>
-   <header className="home-header"><h1><Pot size={23}/> 레시피북</h1><button className="round-add" aria-label="레시피 등록" onClick={()=>{setImportError("");setImported(null);setImportOpen(true);}}><FiPlus size={24}/></button></header>
+   <header className="home-header"><h1><Pot size={23}/> 레시피북</h1><div className="home-header-actions"><button className="home-logout" onClick={()=>void signOut(getFirebaseAuth())}>로그아웃</button><button className="round-add" aria-label="레시피 등록" onClick={()=>{setImportError("");setImported(null);setImportOpen(true);}}><FiPlus size={24}/></button></div></header>
    <div className="searchbox"><FiSearch size={20}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="요리명·재료 검색" aria-label="요리명 또는 재료 검색"/></div>
    <div className="category-bar">{activeCategories.map(c=><button key={c} className={category===c?"chip active":"chip"} onClick={()=>setCategory(c)}>{c}</button>)}</div>
    {error&&<div className="error-banner">{error}</div>}
@@ -115,7 +118,7 @@ export default function RecipeApp() {
    <nav className="bottom-nav" aria-label="하단 메뉴"><button className={!favoritesOnly?"nav-item active":"nav-item"} onClick={()=>{setFavoritesOnly(false);setCategory("전체");}}><PiCookingPot size={22}/>레시피북</button><button className={favoritesOnly?"nav-item active":"nav-item"} onClick={()=>{setFavoritesOnly(true);setCategory("전체");}}><FiHeart size={22}/>즐겨찾기</button></nav>
   </>}
   {screen==="detail"&&current&&<>
-   <div className="detail-toolbar"><button aria-label="뒤로" onClick={back}><FiArrowLeft size={23}/></button><div style={{visibility:imported?"hidden":"visible"}}><button aria-label="즐겨찾기" disabled={busy} onClick={()=>void toggleFavorite(current)}>{current.favorite?<FiHeart size={23} fill="currentColor"/>:<FiHeart size={23}/>}</button><button aria-label="수정" onClick={()=>openEditor(current)}><FiMoreVertical size={23}/></button></div></div>
+   <div className="detail-toolbar"><button aria-label="뒤로" onClick={back}><FiArrowLeft size={23}/></button><div style={{visibility:imported?"hidden":"visible"}}><button aria-label="즐겨찾기" disabled={busy} onClick={()=>void toggleFavorite(current)}>{current.favorite?<FiHeart size={23} fill="currentColor"/>:<FiHeart size={23}/>}</button><div className="detail-menu-wrap"><button aria-label="레시피 메뉴" aria-expanded={menuOpen} onClick={()=>setMenuOpen(v=>!v)}><FiMoreVertical size={23}/></button>{menuOpen&&!imported&&<><button className="detail-menu-dismiss" aria-label="메뉴 닫기" onClick={()=>setMenuOpen(false)}/><div className="detail-menu"><button onClick={()=>{setMenuOpen(false);openEditor(current);}}><FiEdit3/> 레시피 수정하기</button>{current.sourceUrl&&<a href={current.sourceUrl} target="_blank" rel="noopener noreferrer" onClick={()=>setMenuOpen(false)}><FiLink/> 원본 레시피 보기</a>}<button className="menu-danger" disabled={busy} onClick={()=>{setMenuOpen(false);void erase(current);}}><FiTrash2/> 레시피 삭제하기</button></div></>}</div></div></div>
    <div className="detail-photo">{current.imageUrl?<img src={current.imageUrl} alt={current.title} referrerPolicy="no-referrer"/>:<div className="recipe-placeholder"><Pot size={64}/></div>}</div>
    {current.servings>0?<div className="serving-row"><div className="serving-control"><button aria-label="인분 줄이기" onClick={()=>setServing(s=>Math.max(1,s-1))}>−</button><b>{serving}</b><button aria-label="인분 늘리기" onClick={()=>setServing(s=>Math.min(30,s+1))}>+</button></div><span>인분</span></div>:<div className="serving-row"><span>인분 미기재</span>{imported&&<label>기준 인분 <input type="number" min="1" max="30" value={imported.servings||""} onChange={e=>{const n=Number(e.target.value);if(Number.isInteger(n)&&n>=0&&n<=30){setImported({...imported,servings:n});setServing(n||1);}}}/></label>}</div>}
    <h1 className="detail-title">{current.title}</h1><p className="detail-meta">{current.minutes?current.minutes+"분":"시간 미상"} · {current.category}</p>
@@ -123,7 +126,7 @@ export default function RecipeApp() {
    {tab==="ingredients"&&<div className="tab-content">{current.ingredients.filter(i=>i.name.trim()).length?current.ingredients.filter(i=>i.name.trim()).map(i=><div className="ingredient-row" key={i.id}><span>{i.name}</span><strong>{i.amount===null?"":fmt(current.servings>0?i.amount*serving/current.servings:i.amount)} {i.unit|| (i.amount===null?"수량 미상":"")}</strong></div>):<p className="muted">등록된 재료가 없습니다.</p>}</div>}
    {tab==="steps"&&<div className="step-list">{current.steps.filter(Boolean).map((step,i)=><div className="step-card" key={i}><b>{String(i+1).padStart(2,"0")}</b><div><strong>조리 단계</strong><p>{step}</p></div></div>)}</div>}
    {tab==="memo"&&<MemoEditor value={current.memo} busy={busy} save={memo=>{if(imported)setImported({...imported,memo});else void persist({...current,memo});}}/>}
-   <div className="detail-actions">{imported?<><button className="black-button" disabled={importBusy} onClick={()=>void finishImport()}><FiCheck/> {importBusy?"저장 중...":"레시피 등록하기"}</button><button className="text-link" onClick={()=>setImportOpen(true)}>대표 사진 다시 선택</button></>:<button className="black-button" onClick={()=>openEditor(current)}><FiEdit3/> 레시피 수정하기</button>}{current.sourceUrl&&<a className="text-link" target="_blank" rel="noopener noreferrer" href={current.sourceUrl}><FiLink/> 원본 레시피 보기</a>}{!imported&&<button className="danger-link" disabled={busy} onClick={()=>void erase(current)}><FiTrash2/> 레시피 삭제</button>}<button className="text-link" onClick={()=>void signOut(getFirebaseAuth())}>로그아웃</button></div>
+   {imported&&<div className="detail-actions"><button className="black-button" disabled={importBusy} onClick={()=>void finishImport()}><FiCheck/> {importBusy?"저장 중...":"레시피 등록하기"}</button><button className="text-link" onClick={()=>setImportOpen(true)}>대표 사진 다시 선택</button></div>}
    {error&&<div className="error-banner">{error}</div>}
   </>}
   {screen==="editor"&&draft&&<div className="editor"><div className="editor-header"><button aria-label="뒤로" onClick={back}><FiArrowLeft size={23}/></button><h2>{recipes.some(r=>r.id===draft.id)?"레시피 수정":"레시피 등록"}</h2></div>
