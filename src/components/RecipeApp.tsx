@@ -5,7 +5,8 @@ import { FiArrowLeft, FiBookOpen, FiCheck, FiChevronDown, FiClock, FiEdit3, FiHe
 import { PiCookingPot } from "react-icons/pi";
 
 import { blankRecipe, loadRecipes, removeRecipe, saveRecipe, type Recipe } from "@/lib/recipes";
-import { getFirebaseAuth } from "@/lib/firebase";
+import { collection, doc, onSnapshot, setDoc } from "firebase/firestore";
+import { getFirebaseAuth, getFirebaseDb } from "@/lib/firebase";
 
 type Screen = "home" | "detail" | "editor";
 type Tab = "ingredients" | "steps" | "memo";
@@ -36,6 +37,28 @@ export default function RecipeApp() {
  const [importOpen,setImportOpen]=useState(false);
  const [url,setUrl]=useState("");
  const [importTitle,setImportTitle]=useState("");
+ const [customCategories,setCustomCategories]=useState<string[]>([]);
+ const [importCategory,setImportCategory]=useState("반찬");
+ const [addingCategory,setAddingCategory]=useState(false);
+ const [newCategory,setNewCategory]=useState("");
+ const [categoryBusy,setCategoryBusy]=useState(false);
+ const [categoryError,setCategoryError]=useState("");
+ useEffect(()=>{
+  setCustomCategories([]);setImportCategory("반찬");setAddingCategory(false);setNewCategory("");setCategoryError("");
+  if(!user)return;
+  return onSnapshot(collection(getFirebaseDb(),"users",user.uid,"categories"),s=>{setCustomCategories(s.docs.map(d=>d.data().name).filter((n):n is string=>typeof n==="string"));setCategoryError("");},()=>setCategoryError("사용자 카테고리를 불러오지 못했습니다. Firestore 권한을 확인해주세요."));
+ },[user]);
+ const categoryOptions=useMemo(()=>Array.from(new Set([...categories.filter(c=>c!=="전체"),...customCategories,...recipes.map(r=>r.category).filter(c=>c&&c!=="전체")])),[customCategories,recipes]);
+ async function addCategory(){
+  if(!user||categoryBusy)return;
+  const name=newCategory.normalize("NFC").trim().replace(/\s+/g," ");
+  if(!name||name.length>30||/[\/\\\x00-\x1f]/.test(name)||name==="."||name===".."||/^__.*__$/.test(name)||name==="전체"){setCategoryError("카테고리명을 확인해주세요. (1~30자, 슬래시 제외)");return;}
+  if(categoryOptions.includes(name)){setCategoryError("이미 존재하는 카테고리입니다.");return;}
+  setCategoryBusy(true);setCategoryError("");
+  try{await setDoc(doc(getFirebaseDb(),"users",user.uid,"categories",name),{name});setCustomCategories(prev=>Array.from(new Set([...prev,name])));setImportCategory(name);setAddingCategory(false);setNewCategory("");}
+  catch{setCategoryError("카테고리를 저장하지 못했습니다. Firestore 권한을 확인해주세요.");}
+  finally{setCategoryBusy(false);}
+ }
  const [importError,setImportError]=useState("");
  const [imported,setImported]=useState<Recipe|null>(null);
 
@@ -85,7 +108,7 @@ export default function RecipeApp() {
  const data=await res.json();
  if(!res.ok)throw Error(data.error||"레시피 분석에 실패했습니다.");
  if(recipes.some(r=>r.sourceUrl===data.sourceUrl))throw Error("이미 등록된 레시피입니다.");
- const next:Recipe={...blankRecipe(),title:importTitle.trim(),sourceUrl:data.sourceUrl,category:data.category,minutes:data.minutes,servings:data.servings,ingredients:data.ingredients.map((i:Omit<Recipe["ingredients"][number],"id">)=>({...i,id:crypto.randomUUID()})),steps:data.steps,imageCandidates:data.images,imageUrl:""};
+ const next:Recipe={...blankRecipe(),title:importTitle.trim(),sourceUrl:data.sourceUrl,category:importCategory,minutes:data.minutes,servings:data.servings,ingredients:data.ingredients.map((i:Omit<Recipe["ingredients"][number],"id">)=>({...i,id:crypto.randomUUID()})),steps:data.steps,imageCandidates:data.images,imageUrl:""};
  if(!next.title.trim())throw Error("레시피명을 입력해주세요.");
  setImported(next);
  }catch(e){setImportError(e instanceof Error?e.message:"레시피를 가져오지 못했습니다.");}finally{setImportBusy(false);}
@@ -113,7 +136,7 @@ export default function RecipeApp() {
  if(!user)return <main className="app-shell login"><div className="login-center"><Pot size={76}/><h1>레시피북</h1><p>좋아하는 요리를 한 곳에.<br/>나만의 레시피를 기록해 보세요.</p></div><div className="login-bottom"><a className="kakao-button" href={WORKER+"/auth/kakao/start"}><svg className="kakao-bubble" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.48 3 2 6.48 2 10.77c0 2.76 1.86 5.19 4.66 6.57l-1 3.68c-.08.29.25.51.49.34l4.39-2.91c.48.06.97.09 1.46.09 5.52 0 10-3.48 10-7.77S17.52 3 12 3Z"/></svg><span>카카오로 시작하기</span></a><p>나만의 소중한 레시피를 안전하게 보관하세요.</p>{authError&&<p className="error">{authError}</p>}</div></main>;
  return <main className={"app-shell app "+(screen==="home"?"app-home":"app-inner")}>
   {screen==="home"&&<>
-   <header className="home-header"><h1><Pot size={28}/> 레시피북</h1><div className="home-header-actions"><button className="home-logout" onClick={()=>void signOut(getFirebaseAuth())}>로그아웃</button><button className="round-add" aria-label="레시피 등록" onClick={()=>{setImportError("");setImported(null);setImportOpen(true);}}><FiPlus size={24}/></button></div></header>
+   <header className="home-header"><h1><Pot size={28}/> 레시피북</h1><div className="home-header-actions"><button className="home-logout" onClick={()=>void signOut(getFirebaseAuth())}>로그아웃</button><button className="round-add" aria-label="레시피 등록" onClick={()=>{setImportError("");setImported(null);setAddingCategory(false);setNewCategory("");setImportOpen(true);}}><FiPlus size={24}/></button></div></header>
    <div className="searchbox"><FiSearch size={20}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="요리명·재료 검색" aria-label="요리명 또는 재료 검색"/></div>
    <div className="category-bar">{activeCategories.map(c=><button key={c} className={category===c?"chip active":"chip"} onClick={()=>setCategory(c)}>{c}</button>)}</div>
    {error&&<div className="error-banner">{error}</div>}
@@ -138,15 +161,15 @@ export default function RecipeApp() {
     {draft.imageUrl&&<div className="editor-image"><img src={draft.imageUrl} alt="대표 사진 미리보기" onError={e=>{e.currentTarget.style.display="none"}}/></div>}
     <label className="field">원본 URL<input value={draft.sourceUrl} onChange={e=>setDraft({...draft,sourceUrl:e.target.value})} placeholder="레시피 원본 URL (선택)"/></label>
     <div className="two-fields"><label className="field">조리 시간(분)<input type="number" min="1" max="999" value={draft.minutes} onChange={e=>setDraft({...draft,minutes:Number(e.target.value)})}/></label><label className="field">기준 인분<input type="number" min="1" max="30" value={draft.servings} onChange={e=>setDraft({...draft,servings:Number(e.target.value)})}/></label></div>
-    <label className="field">카테고리<select value={draft.category} onChange={e=>setDraft({...draft,category:e.target.value})}>{categories.filter(c=>c!=="전체").map(c=><option key={c}>{c}</option>)}</select></label>
+    <label className="field">카테고리<select value={draft.category} onChange={e=>setDraft({...draft,category:e.target.value})}>{categoryOptions.map(c=><option key={c}>{c}</option>)}</select></label>
     <h3>재료</h3>{draft.ingredients.map((ing,i)=><div className="ingredient-edit" key={ing.id}><input aria-label={"재료 "+(i+1)} placeholder="재료명" value={ing.name} onChange={e=>setDraft({...draft,ingredients:draft.ingredients.map(j=>j.id===ing.id?{...j,name:e.target.value}:j)})}/><input aria-label="양" type="number" min="0" step="any" value={ing.amount??""} onChange={e=>setDraft({...draft,ingredients:draft.ingredients.map(j=>j.id===ing.id?{...j,amount:e.target.value===""?null:Number(e.target.value)}:j)})}/><input aria-label="단위" placeholder="단위" value={ing.unit} onChange={e=>setDraft({...draft,ingredients:draft.ingredients.map(j=>j.id===ing.id?{...j,unit:e.target.value}:j)})}/><button aria-label="재료 삭제" onClick={()=>setDraft({...draft,ingredients:draft.ingredients.filter(j=>j.id!==ing.id)})}><FiX/></button></div>)}<button className="add-outline" onClick={()=>setDraft({...draft,ingredients:[...draft.ingredients,{id:crypto.randomUUID(),name:"",amount:1,unit:"개"}]})}><FiPlus/> 재료 추가</button>
     <h3>만드는 법</h3>{draft.steps.map((step,i)=><div className="step-edit" key={i}><span>{String(i+1).padStart(2,"0")}</span><textarea rows={2} aria-label={"조리 단계 "+(i+1)} value={step} placeholder="조리 과정을 입력하세요." onChange={e=>setDraft({...draft,steps:draft.steps.map((s,n)=>n===i?e.target.value:s)})}/><button aria-label="단계 삭제" onClick={()=>setDraft({...draft,steps:draft.steps.filter((_,n)=>n!==i)})}><FiX/></button></div>)}<button className="add-outline" onClick={()=>setDraft({...draft,steps:[...draft.steps,""]})}><FiPlus/> 단계 추가</button>
     <label className="field">내 메모<textarea rows={5} value={draft.memo} onChange={e=>setDraft({...draft,memo:e.target.value})} placeholder="나만의 조리 팁을 기록하세요."/></label>
     {error&&<div className="error-banner">{error}</div>}
     <button className="black-button save-button" disabled={busy||!validRecipeTitle(draft.title)||draft.servings<0||draft.minutes<0} onClick={()=>void persist({...draft,title:draft.title.trim(),steps:draft.steps.filter(Boolean),ingredients:draft.ingredients.filter(i=>i.name.trim())})}>{busy?"저장 중...":"변경사항 저장"}</button>
    </div>}
-  {importOpen&&<div className="modal-backdrop"><div className="modal" role="dialog" aria-modal="true" aria-labelledby="import-title"><div className="modal-header"><h2 id="import-title">{imported?"대표 사진 선택":"레시피 가져오기"}</h2><button disabled={importBusy} aria-label="닫기" onClick={()=>{setImportOpen(false);}}><FiX size={21}/></button></div>
- {imported?<><p className="modal-note">{imported.title} · 재료 {imported.ingredients.length}개 · 조리 단계 {imported.steps.length}개 · 사진 {imported.imageCandidates?.length||0}장</p><button className="add-outline" disabled={importBusy} onClick={()=>void reloadPhotos()}>{importBusy?"사진 가져오는 중...":"블로그 사진 다시 가져오기"}</button><div className="import-photos" style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,maxHeight:420,overflowY:"auto"}}>{imported.imageCandidates?.map((photo,i)=><div key={photo}><button type="button" disabled={importBusy} aria-pressed={imported.imageUrl===photo} onClick={()=>setImported({...imported,imageUrl:photo})}><img src={photo} style={{width:"100%",aspectRatio:"1 / 1",objectFit:"cover"}} alt={"사진 "+(i+1)} referrerPolicy="no-referrer" loading="lazy" onError={()=>setImported(prev=>prev?{...prev,imageCandidates:prev.imageCandidates?.filter(p=>p!==photo),imageUrl:prev.imageUrl===photo?"":prev.imageUrl}:prev)}/><span>{imported.imageUrl===photo?"선택됨":"사진 "+(i+1)}</span></button></div>)}</div>{!imported.imageCandidates?.length&&<p>가져온 사진이 없습니다.</p>}<button className="cancel-button" disabled={importBusy} onClick={()=>setImported({...imported,imageUrl:""})}>사진 선택 안 함</button><button className="black-button" disabled={importBusy} onClick={reviewImport}>{imported.imageUrl?"선택한 사진으로 계속":"사진 없이 계속"}</button></>:<><label className="field">레시피명<input disabled={importBusy} value={importTitle} onChange={e=>setImportTitle(cleanRecipeTitle(e.target.value))} placeholder="예: 두부조림" maxLength={70}/><small className="muted">한글과 띄어쓰기만 입력 가능합니다.</small></label><label className="field">레시피 URL<input disabled={importBusy} value={url} onChange={e=>{setUrl(e.target.value);setImportError("");}} placeholder="https://blog.naver.com/..."/></label><button className="black-button" disabled={importBusy||!validRecipeTitle(importTitle)} onClick={()=>void importFromUrl()}>{importBusy?"블로그 레시피 분석 중...":"등록하기"}</button></>}{importError&&<p className="modal-error" role="alert">{importError}</p>}<button className="cancel-button" disabled={importBusy} onClick={()=>{setImportOpen(false);}}>취소</button></div></div>}
+  {importOpen&&<div className="modal-backdrop"><div className="modal" role="dialog" aria-modal="true" aria-labelledby="import-title"><div className="modal-header"><h2 id="import-title">{imported?"대표 사진 선택":"레시피 가져오기"}</h2><button disabled={importBusy||categoryBusy} aria-label="닫기" onClick={()=>{setImportOpen(false);}}><FiX size={21}/></button></div>
+ {imported?<><p className="modal-note">{imported.title} · 재료 {imported.ingredients.length}개 · 조리 단계 {imported.steps.length}개 · 사진 {imported.imageCandidates?.length||0}장</p><button className="add-outline" disabled={importBusy} onClick={()=>void reloadPhotos()}>{importBusy?"사진 가져오는 중...":"블로그 사진 다시 가져오기"}</button><div className="import-photos" style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,maxHeight:420,overflowY:"auto"}}>{imported.imageCandidates?.map((photo,i)=><div key={photo}><button type="button" disabled={importBusy} aria-pressed={imported.imageUrl===photo} onClick={()=>setImported({...imported,imageUrl:photo})}><img src={photo} style={{width:"100%",aspectRatio:"1 / 1",objectFit:"cover"}} alt={"사진 "+(i+1)} referrerPolicy="no-referrer" loading="lazy" onError={()=>setImported(prev=>prev?{...prev,imageCandidates:prev.imageCandidates?.filter(p=>p!==photo),imageUrl:prev.imageUrl===photo?"":prev.imageUrl}:prev)}/><span>{imported.imageUrl===photo?"선택됨":"사진 "+(i+1)}</span></button></div>)}</div>{!imported.imageCandidates?.length&&<p>가져온 사진이 없습니다.</p>}<button className="cancel-button" disabled={importBusy} onClick={()=>setImported({...imported,imageUrl:""})}>사진 선택 안 함</button><button className="black-button" disabled={importBusy} onClick={reviewImport}>{imported.imageUrl?"선택한 사진으로 계속":"사진 없이 계속"}</button></>:<><label className="field">레시피명<input disabled={importBusy} value={importTitle} onChange={e=>setImportTitle(cleanRecipeTitle(e.target.value))} placeholder="예: 두부조림" maxLength={70}/><small className="muted">한글과 띄어쓰기만 입력 가능합니다.</small></label><div className="field"><div className="category-field-header"><label htmlFor="import-category">카테고리</label><button type="button" className="category-add-link" disabled={importBusy||categoryBusy} onClick={()=>{setAddingCategory(v=>!v);setNewCategory("");}}><FiPlus/> 카테고리 추가</button></div><select id="import-category" disabled={importBusy||categoryBusy} value={importCategory} onChange={e=>setImportCategory(e.target.value)}>{categoryOptions.map(c=><option key={c}>{c}</option>)}</select>{addingCategory&&<div className="category-create"><label htmlFor="new-category">새 카테고리명</label><input id="new-category" maxLength={30} disabled={categoryBusy} value={newCategory} onChange={e=>setNewCategory(e.target.value)} placeholder="예: 우리집 집밥"/><div className="category-create-actions"><button type="button" className="add-outline" disabled={categoryBusy} onClick={()=>{setAddingCategory(false);setNewCategory("");}}>취소</button><button type="button" className="black-button" disabled={categoryBusy||!newCategory.trim()} onClick={()=>void addCategory()}>{categoryBusy?"저장 중...":"추가하기"}</button></div></div>}{categoryError&&<small className="modal-error" role="alert">{categoryError}</small>}</div><label className="field">레시피 URL<input disabled={importBusy} value={url} onChange={e=>{setUrl(e.target.value);setImportError("");}} placeholder="https://blog.naver.com/..."/></label><button className="black-button" disabled={importBusy||categoryBusy||addingCategory||!validRecipeTitle(importTitle)} onClick={()=>void importFromUrl()}>{importBusy?"블로그 레시피 분석 중...":"등록하기"}</button></>}{importError&&<p className="modal-error" role="alert">{importError}</p>}<button className="cancel-button" disabled={importBusy||categoryBusy} onClick={()=>{setImportOpen(false);}}>취소</button></div></div>}
 
  </main>;
 }
