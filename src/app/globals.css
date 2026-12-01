@@ -32,3 +32,5 @@ input:focus,textarea:focus,select:focus{outline:none;box-shadow:none}.modal-erro
 
 /* Personal categories inside the import dialog only. */
 .category-field-header{display:flex;align-items:center;justify-content:space-between;gap:8px}.category-add-link{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;padding:4px 0;font-size:12px;font-weight:500}.category-create{background:var(--bg);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}.category-create-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.category-create-actions button{min-height:42px;font-size:13px}.category-create-actions .add-outline{border-style:solid}
+
+.category-manage-row{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff;border-radius:9px;padding:8px 12px}.category-manage-row span{overflow-wrap:anywhere}.category-manage-row button{display:flex;align-items:center;justify-content:center;background:transparent;border:0;min-width:36px;min-height:36px;color:#b33939;flex-shrink:0}.category-create>strong{font-size:13px}
