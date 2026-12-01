@@ -58,7 +58,7 @@ export async function importRecipe(request:Request,env:Env):Promise<Response>{
  const images=new Set<string>();const chunks:string[]=[];
  const identities=new Map<string,string>();
  const add=(raw:string|null)=>{if(!raw)return;try{const u=new URL(raw.trim().replace(/&amp;/g,"&"),sourceUrl);
- if(u.protocol!=="https:"||! /^(?:(?:(?:postfiles|blogfiles)\d*\.(?:pstatic\.net|naver\.net)|(?:mblogthumb|blogthumb|postfiles|blogfiles)-phinf\.pstatic\.net)|(?:mblogthumb|blogthumb|postfiles|blogfiles)-phinf\.pstatic\.net)$/.test(u.hostname)||u.username||u.password||u.port)return;
+ if(u.protocol!=="https:"||! /^(?:(?:postfiles|blogfiles)\d*\.(?:pstatic\.net|naver\.net)|(?:mblogthumb|blogthumb|postfiles|blogfiles)-phinf\.pstatic\.net)$/.test(u.hostname)||u.username||u.password||u.port)return;
  if(/sticker|emoticon|profile|sprite/i.test(u.pathname))return;
  const id=u.pathname; if(identities.has(id))return;
  identities.set(id,u.toString());images.add(u.toString());}catch{}};
@@ -73,7 +73,7 @@ export async function importRecipe(request:Request,env:Env):Promise<Response>{
  console.info("recipe-import: editor-image-count",images.size);
  // Recover embedded image metadata, including escaped URLs used by lazy loading.
  const normalized=html.replace(/\\u002F/gi,"/").replace(/\\\//g,"/").replace(/\\u0026/gi,"&").replace(/&quot;/g,'"');
- for(const m of normalized.matchAll(/https:\/\/(?:postfiles|blogfiles)\d*\.(?:pstatic\.net|naver\.net)\/[^\s"'<>\\]+/gi))add(m[0]);
+ for(const m of normalized.matchAll(/https:\/\/(?:(?:postfiles|blogfiles)\d*\.(?:pstatic\.net|naver\.net)|(?:mblogthumb|blogthumb|postfiles|blogfiles)-phinf\.pstatic\.net)\/[^\s"'<>\\]+/gi))add(m[0]);
  console.info("recipe-import: html-image-count",images.size);
  try{
  const reader=await fetch("https://r.jina.ai/"+sourceUrl,{redirect:"follow",signal:AbortSignal.timeout(10000),headers:{"Accept":"text/plain","X-Retain-Images":"all"}});
