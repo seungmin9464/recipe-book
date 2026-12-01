@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { FiArrowLeft, FiBookOpen, FiCheck, FiChevronDown, FiClock, FiEdit3, FiHeart, FiLink, FiMoreVertical, FiPlus, FiSearch, FiTrash2, FiX } from "react-icons/fi";
 import { PiCookingPot } from "react-icons/pi";
-import { SiKakaotalk } from "react-icons/si";
+
 import { blankRecipe, loadRecipes, removeRecipe, saveRecipe, type Recipe } from "@/lib/recipes";
 import { getFirebaseAuth } from "@/lib/firebase";
 
@@ -107,7 +107,7 @@ export default function RecipeApp() {
  try{await saveRecipe(user.uid,imported);setRecipes(prev=>[imported,...prev.filter(r=>r.id!==imported.id)]);openDetail(imported);setImportOpen(false);setImported(null);setUrl("");setImportTitle("");setError("");}catch{setError("저장하지 못했습니다. 다시 시도해주세요.");setImportError("저장하지 못했습니다. 다시 시도해주세요.");}finally{setImportBusy(false);}
  }
  if(!ready || !authLoaded)return <main className="app-shell splash"><div className="splash-center"><Pot size={62} animate/><strong>레시피북</strong><span>레시피를 불러오는 중</span></div></main>;
- if(!user)return <main className="app-shell login"><div className="login-center"><Pot size={76}/><h1>레시피북</h1><p>좋아하는 요리를 한 곳에.<br/>나만의 레시피를 기록해 보세요.</p></div><div className="login-bottom"><a className="kakao-button" href={WORKER+"/auth/kakao/start"}><SiKakaotalk className="kakao-bubble" size={20} aria-hidden="true"/><span>카카오로 시작하기</span></a><p>나만의 소중한 레시피를 안전하게 보관하세요.</p>{authError&&<p className="error">{authError}</p>}</div></main>;
+ if(!user)return <main className="app-shell login"><div className="login-center"><Pot size={76}/><h1>레시피북</h1><p>좋아하는 요리를 한 곳에.<br/>나만의 레시피를 기록해 보세요.</p></div><div className="login-bottom"><a className="kakao-button" href={WORKER+"/auth/kakao/start"}><svg className="kakao-bubble" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.48 3 2 6.48 2 10.77c0 2.76 1.86 5.19 4.66 6.57l-1 3.68c-.08.29.25.51.49.34l4.39-2.91c.48.06.97.09 1.46.09 5.52 0 10-3.48 10-7.77S17.52 3 12 3Z"/></svg><span>카카오로 시작하기</span></a><p>나만의 소중한 레시피를 안전하게 보관하세요.</p>{authError&&<p className="error">{authError}</p>}</div></main>;
  return <main className={"app-shell app "+(screen==="home"?"app-home":"app-inner")}>
   {screen==="home"&&<>
    <header className="home-header"><h1><Pot size={23}/> 레시피북</h1><div className="home-header-actions"><button className="home-logout" onClick={()=>void signOut(getFirebaseAuth())}>로그아웃</button><button className="round-add" aria-label="레시피 등록" onClick={()=>{setImportError("");setImported(null);setImportOpen(true);}}><FiPlus size={24}/></button></div></header>
