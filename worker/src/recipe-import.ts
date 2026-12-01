@@ -58,7 +58,7 @@ export async function importRecipe(request:Request,env:Env):Promise<Response>{
  const images=new Set<string>();const chunks:string[]=[];
  const identities=new Map<string,string>();
  const add=(raw:string|null)=>{if(!raw)return;try{const u=new URL(raw.trim().replace(/&amp;/g,"&"),sourceUrl);
- if(u.protocol!=="https:"||! /^(?:postfiles|blogfiles)\d*\.(?:pstatic\.net|naver\.net)$/.test(u.hostname)||u.username||u.password||u.port)return;
+ if(u.protocol!=="https:"||! /^(?:(?:(?:postfiles|blogfiles)\d*\.(?:pstatic\.net|naver\.net)|(?:mblogthumb|blogthumb|postfiles|blogfiles)-phinf\.pstatic\.net)|(?:mblogthumb|blogthumb|postfiles|blogfiles)-phinf\.pstatic\.net)$/.test(u.hostname)||u.username||u.password||u.port)return;
  if(/sticker|emoticon|profile|sprite/i.test(u.pathname))return;
  const id=u.pathname; if(identities.has(id))return;
  identities.set(id,u.toString());images.add(u.toString());}catch{}};
