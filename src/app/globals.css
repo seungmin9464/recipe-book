@@ -8,3 +8,6 @@
 @keyframes pot-lid-rattle{0%,100%{transform:rotate(-4deg) translateY(0)}50%{transform:rotate(5deg) translateY(-3px)}}
 @keyframes pot-rising-steam{0%{opacity:0;transform:translateY(5px)}42%{opacity:.8}100%{opacity:0;transform:translateY(-9px)}}
 @media(prefers-reduced-motion:reduce){.pot-icon.animated .pot-lid,.pot-icon.animated .steam-svg{animation:none}.pot-icon.animated .steam-svg{opacity:.5}}
+
+/* Keep input borders stable while preserving keyboard focus on buttons. */
+input:focus,textarea:focus,select:focus{outline:none;box-shadow:none}.modal-error{color:#a52727;font-size:12px;line-height:1.5;margin:0 0 12px}.modal{max-height:calc(100dvh - 40px);overflow-y:auto}
